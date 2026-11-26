@@ -78,25 +78,47 @@ export function MovieNight({ authUser }: { authUser: AuthUser }) {
               const needsResponse = item.incoming && item.response === "awaiting";
               const participantLabel = item.response === "accepted"
                 ? "With"
-                : item.incoming ? "Invited by" : "Invited";
+                : item.incoming ? "Invited by" : null;
+              const participant = (
+                <div className="friend-identity movie-night-participant">
+                  <Avatar
+                    className="friend-avatar"
+                    src={item.friendProfilePhotoUrl ?? undefined}
+                    aria-hidden="true"
+                  >
+                    {item.friendName.charAt(0).toUpperCase()}
+                  </Avatar>
+                  {item.friendName}
+                </div>
+              );
 
               return (
                 <Card component="article" className="friend-card movie-night-card" variant="outlined" key={item.id}>
                   <CardContent className="movie-night-card-content">
-                    <h3>{item.eventSummary}</h3>
-                    <div className="friend-identity movie-night-participant">
-                      <Avatar
-                        className="friend-avatar"
-                        src={item.friendProfilePhotoUrl ?? undefined}
-                        aria-hidden="true"
-                      >
-                        {item.friendName.charAt(0).toUpperCase()}
-                      </Avatar>
-                      <p>{participantLabel} {item.friendName}</p>
-                    </div>
-                    <p><time dateTime={item.startsAt}>{dateFormat.format(new Date(item.startsAt))}</time></p>
-                    {item.location && <p>{item.location}</p>}
-                    {item.message && <p className="movie-night-message">{item.message}</p>}
+                    <h3>{item.eventSummary.replace(/^Watch\s+/i, "")}</h3>
+                    {!participantLabel && participant}
+                    <dl className="movie-night-fields">
+                      {participantLabel && (
+                        <>
+                          <dt>{participantLabel}</dt>
+                          <dd>{participant}</dd>
+                        </>
+                      )}
+                      <dt>Date and time</dt>
+                      <dd><time dateTime={item.startsAt}>{dateFormat.format(new Date(item.startsAt))}</time></dd>
+                      {item.location && (
+                        <>
+                          <dt>Location</dt>
+                          <dd>{item.location}</dd>
+                        </>
+                      )}
+                      {item.message && (
+                        <>
+                          <dt>Note</dt>
+                          <dd className="movie-night-message">{item.message}</dd>
+                        </>
+                      )}
+                    </dl>
                     {needsResponse ? (
                       <div className="friend-actions movie-night-actions">
                         <Button size="small" className="movie-night-accept" variant="contained" disableElevation

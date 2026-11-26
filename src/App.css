@@ -225,7 +225,7 @@ nav a.active {
 .movie-results {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 14px var(--movie-card-gutter);
   margin-top: 24px;
 }
 
@@ -247,9 +247,27 @@ nav a.active {
   padding: 16px;
 }
 
+.movie-night-fields {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 12px;
+  width: 100%;
+  margin: 6px 0;
+}
+
+.movie-night-fields dt {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.movie-night-fields dd {
+  margin: 0;
+}
+
 .movie-night-participant {
   gap: 8px;
-  margin: 3px 0;
 }
 
 .movie-night-participant .friend-avatar {
@@ -258,13 +276,7 @@ nav a.active {
   font-size: 0.875rem;
 }
 
-.movie-night-card-content p {
-  margin: 0;
-}
-
-.movie-night-card-content .movie-night-message {
-  margin-top: 4px;
-  color: var(--text);
+.movie-night-message {
   white-space: pre-wrap;
 }
 
@@ -311,9 +323,6 @@ nav a.active {
   color: var(--accent);
 }
 
-.shared-page {
-  width: min(1080px, calc(100% - 40px));
-}
 .browse-intro { color: var(--text-muted); }
 .browse-filters {
   padding: 20px;
@@ -880,8 +889,18 @@ nav a.active {
   }
 }
 
-.shared-page {
-  width: min(1080px, calc(100% - 40px));
+/* Use the same gutter at the content panel edges and between movie cards. */
+.page:is(.movie-search-page, .watchlist-page, .likes-page, .browse-page, .shared-page) {
+  --movie-card-gutter: 24px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--movie-card-gutter);
+}
+
+@media (max-width: 720px) {
+  .page:is(.movie-search-page, .watchlist-page, .likes-page, .browse-page, .shared-page) {
+    --movie-card-gutter: 16px;
+  }
 }
 
 .shared-intro {
