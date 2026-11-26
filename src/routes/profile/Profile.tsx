@@ -38,7 +38,6 @@ export function Profile({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
@@ -53,35 +52,28 @@ export function Profile({
     };
   }, [photoPreviewUrl]);
 
-  function handlePhotoSelected(file: File | null) {
-    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-    setPhotoFile(file);
-    setPhotoPreviewUrl(file ? URL.createObjectURL(file) : null);
-    setStatus(null);
-    setError(null);
-  }
-
-  async function handlePhotoUpload() {
-    if (!authUser || !photoFile) return;
+  async function handlePhotoSelected(file: File) {
+    if (!authUser || isUploadingPhoto || isSaving) return;
+    setPhotoPreviewUrl(URL.createObjectURL(file));
     setStatus(null);
     setError(null);
     setIsUploadingPhoto(true);
     try {
-      await uploadProfilePhoto(authUser, photoFile);
+      await uploadProfilePhoto(authUser, file);
       const refreshedProfile = await fetchCurrentUserProfile(authUser);
       onProfileUpdated(refreshedProfile);
-      handlePhotoSelected(null);
       setStatus("Profile photo uploaded.");
     } catch (caughtError) {
       setError(errorMessage(caughtError));
     } finally {
+      setPhotoPreviewUrl(null);
       setIsUploadingPhoto(false);
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!authUser || isSaving || !hasUnsavedChanges) {
+    if (!authUser || isSaving || isUploadingPhoto || !hasUnsavedChanges) {
       return;
     }
 
@@ -116,25 +108,28 @@ export function Profile({
           alt="Profile"
         />
         <div className="profile-photo-controls">
-          <Button component="label" variant="outlined" startIcon={<PhotoCameraIcon />}>
+          <Button
+            component="label"
+            variant="outlined"
+            startIcon={<PhotoCameraIcon />}
+            disabled={!authUser || isUploadingPhoto || isSaving}
+          >
             Choose photo
             <input
               hidden
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(event) =>
-                handlePhotoSelected(event.target.files?.[0] ?? null)
-              }
+              disabled={!authUser || isUploadingPhoto || isSaving}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void handlePhotoSelected(file);
+              }}
             />
           </Button>
-          <Button
-            variant="contained"
-            disabled={!photoFile || isUploadingPhoto}
-            onClick={handlePhotoUpload}
-          >
-            {isUploadingPhoto ? "Uploading..." : "Upload photo"}
-          </Button>
-          <p>JPEG, PNG, or WebP. Maximum 5 MB.</p>
+          <p role="status">
+            {isUploadingPhoto ? "Uploading profile photo…" : "JPEG, PNG, or WebP. Maximum 5 MB."}
+          </p>
         </div>
       </div>
       <form className="profile-form" onSubmit={handleSubmit}>
@@ -162,7 +157,7 @@ export function Profile({
         <Button
           type="submit"
           variant="contained"
-          disabled={!authUser || isSaving || !hasUnsavedChanges}
+          disabled={!authUser || isSaving || isUploadingPhoto || !hasUnsavedChanges}
         >
           {isSaving ? "Saving..." : "Save"}
         </Button>
