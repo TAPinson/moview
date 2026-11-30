@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useMovieState } from "../../api/useMovieState";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -8,11 +9,9 @@ import { MovieCard } from "../../components/MovieCard";
 import {
   addMovieLike,
   addMovieToWatchlist,
-  fetchWatchlistEntries,
   markMovieWatched,
   searchMovies,
   type MovieSearchResult,
-  type WatchlistStatus,
 } from "../../api/movies";
 
 type MovieSearchProps = {
@@ -32,44 +31,14 @@ export function MovieSearch({ authUser }: MovieSearchProps) {
   const [results, setResults] = useState<MovieSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [likedMovieIds, setLikedMovieIds] = useState<Set<number>>(() => new Set());
+  const { likedMovieIds, watchlistStatuses } = useMovieState(authUser);
   const [savingLikeMovieId, setSavingLikeMovieId] = useState<number | null>(null);
   const [likeErrors, setLikeErrors] = useState<Record<number, string>>({});
-  const [watchlistStatuses, setWatchlistStatuses] = useState<Record<number, WatchlistStatus>>({});
   const [savingWatchlistActions, setSavingWatchlistActions] = useState<
     Record<number, "want_to_watch" | "watched">
   >({});
   const [watchlistErrors, setWatchlistErrors] = useState<Record<number, string>>({});
   const [isSearching, setIsSearching] = useState(false);
-
-  useEffect(() => {
-    if (!authUser) {
-      return;
-    }
-
-    let isMounted = true;
-    fetchWatchlistEntries(authUser)
-      .then((entries) => {
-        if (!isMounted) {
-          return;
-        }
-
-        setWatchlistStatuses(
-          Object.fromEntries(
-            entries.map((entry) => [entry.movieId, entry.status]),
-          ),
-        );
-      })
-      .catch(() => {
-        if (isMounted) {
-          setWatchlistStatuses({});
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [authUser]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,11 +78,6 @@ export function MovieSearch({ authUser }: MovieSearchProps) {
 
     try {
       await addMovieLike(authUser, movie.id);
-      setLikedMovieIds((currentIds) => {
-        const nextIds = new Set(currentIds);
-        nextIds.add(movie.id as number);
-        return nextIds;
-      });
     } catch (caughtError) {
       setLikeErrors((currentErrors) => ({
         ...currentErrors,
@@ -152,14 +116,8 @@ export function MovieSearch({ authUser }: MovieSearchProps) {
     });
 
     try {
-      const item =
-        status === "watched"
-          ? await markMovieWatched(authUser, movieId)
-          : await addMovieToWatchlist(authUser, movieId);
-      setWatchlistStatuses((currentStatuses) => ({
-        ...currentStatuses,
-        [item.movieId]: item.status,
-      }));
+      if (status === "watched") await markMovieWatched(authUser, movieId);
+      else await addMovieToWatchlist(authUser, movieId);
     } catch (caughtError) {
       setWatchlistErrors((currentErrors) => ({
         ...currentErrors,
@@ -216,7 +174,7 @@ export function MovieSearch({ authUser }: MovieSearchProps) {
                 movie.id !== null ? savingWatchlistActions[movie.id] ?? null : null
               }
               watchlistStatus={
-                movie.id !== null ? watchlistStatuses[movie.id] ?? null : null
+                movie.id !== null ? watchlistStatuses.get(movie.id) ?? null : null
               }
             />
           );

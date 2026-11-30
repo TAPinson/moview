@@ -1,3 +1,4 @@
+import { useMovieState } from "../../api/useMovieState";
 import { useEffect, useState } from "react";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -14,14 +15,11 @@ import type { AuthUser } from "../../auth/cognito";
 import {
   addMovieLike,
   addMovieToWatchlist,
-  fetchLikedMovies,
   fetchMoviesByGenre,
-  fetchWatchlistEntries,
   markMovieWatched,
   searchMoviePeople,
   type MoviePerson,
   type MovieSearchResult,
-  type WatchlistStatus,
 } from "../../api/movies";
 import { MovieCard } from "../../components/MovieCard";
 import movieGenres from "../../data/movieGenres.json";
@@ -48,10 +46,9 @@ export function Browse({ authUser }: BrowseProps) {
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [likedMovieIds, setLikedMovieIds] = useState<Set<number>>(() => new Set());
+  const { likedMovieIds, watchlistStatuses } = useMovieState(authUser);
   const [savingLikeMovieId, setSavingLikeMovieId] = useState<number | null>(null);
   const [likeErrors, setLikeErrors] = useState<Record<number, string>>({});
-  const [watchlistStatuses, setWatchlistStatuses] = useState<Record<number, WatchlistStatus>>({});
   const [savingWatchlistActions, setSavingWatchlistActions] = useState<Record<number, WatchlistAction>>({});
   const [watchlistErrors, setWatchlistErrors] = useState<Record<number, string>>({});
   const selectedGenre = movieGenres.genres.find(({ id }) => id === selectedGenreId);
@@ -82,17 +79,11 @@ export function Browse({ authUser }: BrowseProps) {
     if (!authUser) return;
     let isCurrent = true;
 
-    Promise.all([
-      fetchMoviesByGenre(authUser, selectedGenreId, page, includeAdult, personId, certification || null),
-      fetchWatchlistEntries(authUser),
-      fetchLikedMovies(authUser),
-    ])
-      .then(([moviePage, entries, likes]) => {
+    fetchMoviesByGenre(authUser, selectedGenreId, page, includeAdult, personId, certification || null)
+      .then((moviePage) => {
         if (!isCurrent) return;
         setMovies(moviePage.results);
         setTotalPages(Math.min(moviePage.totalPages, 500));
-        setWatchlistStatuses(Object.fromEntries(entries.map((entry) => [entry.movieId, entry.status])));
-        setLikedMovieIds(new Set(likes.map((like) => like.movieId)));
       })
       .catch((caughtError: unknown) => {
         if (isCurrent) {
@@ -120,7 +111,6 @@ export function Browse({ authUser }: BrowseProps) {
     setLikeErrors((current) => { const next = { ...current }; delete next[movieId]; return next; });
     try {
       await addMovieLike(authUser, movieId);
-      setLikedMovieIds((current) => new Set(current).add(movieId));
     } catch (caughtError) {
       setLikeErrors((current) => ({ ...current, [movieId]: errorMessage(caughtError) }));
     } finally {
@@ -134,10 +124,8 @@ export function Browse({ authUser }: BrowseProps) {
     setSavingWatchlistActions((current) => ({ ...current, [movieId]: status }));
     setWatchlistErrors((current) => { const next = { ...current }; delete next[movieId]; return next; });
     try {
-      const item = status === "watched"
-        ? await markMovieWatched(authUser, movieId)
-        : await addMovieToWatchlist(authUser, movieId);
-      setWatchlistStatuses((current) => ({ ...current, [item.movieId]: item.status }));
+      if (status === "watched") await markMovieWatched(authUser, movieId);
+      else await addMovieToWatchlist(authUser, movieId);
     } catch (caughtError) {
       setWatchlistErrors((current) => ({ ...current, [movieId]: errorMessage(caughtError) }));
     } finally {
@@ -280,7 +268,7 @@ export function Browse({ authUser }: BrowseProps) {
               onMarkWatched={(selectedMovie) => saveWatchlistStatus(selectedMovie, "watched")}
               watchlistError={movieId !== null ? watchlistErrors[movieId] : null}
               watchlistSavingAction={movieId !== null ? savingWatchlistActions[movieId] ?? null : null}
-              watchlistStatus={movieId !== null ? watchlistStatuses[movieId] ?? null : null}
+              watchlistStatus={movieId !== null ? watchlistStatuses.get(movieId) ?? null : null}
             />;
           })}
         </div>}

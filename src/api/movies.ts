@@ -1,3 +1,4 @@
+import { updateMovieLike, updateWatchlistStatus } from "./movieState";
 import { appSyncGraphqlUrl, type AuthUser } from "../auth/cognito";
 
 export type MovieSearchResult = {
@@ -223,6 +224,7 @@ export async function addMovieLike(
     { movieId },
   );
 
+  updateMovieLike(authUser, data.addLike.movieId, true);
   return data.addLike;
 }
 
@@ -240,6 +242,7 @@ export async function removeMovieLike(
     { movieId },
   );
 
+  updateMovieLike(authUser, movieId, false);
   return data.removeLike;
 }
 
@@ -264,6 +267,7 @@ export async function addMovieToWatchlist(
     { movieId },
   );
 
+  updateWatchlistStatus(authUser, movieId, data.addToWatchlist.status);
   return data.addToWatchlist;
 }
 
@@ -288,6 +292,7 @@ export async function markMovieWatched(
     { movieId },
   );
 
+  updateWatchlistStatus(authUser, movieId, data.markWatched.status);
   return data.markWatched;
 }
 
@@ -305,6 +310,7 @@ export async function removeMovieFromWatchlist(
     { movieId },
   );
 
+  updateWatchlistStatus(authUser, movieId, null);
   return data.removeFromWatchlist;
 }
 
@@ -345,27 +351,30 @@ export async function fetchLikedMovies(authUser: AuthUser): Promise<MovieLike[]>
   return data.users.likes;
 }
 
-export async function fetchWatchlistEntries(
-  authUser: AuthUser,
-): Promise<WatchlistEntry[]> {
+export async function fetchMovieState(authUser: AuthUser) {
   const data = await graphQLRequest<{
-    users: { watchlistEntries: WatchlistEntry[] };
+    users: {
+      likes: Pick<MovieLike, "movieId">[];
+      watchlistEntries: Pick<WatchlistEntry, "movieId" | "status">[];
+    };
   }>(
     authUser,
     `
-      query WatchlistEntries {
+      query MovieState {
         users {
-          watchlistEntries {
-            userId
-            movieId
-            status
-          }
+          likes(includeMovie: false) { movieId }
+          watchlistEntries { movieId status }
         }
       }
     `,
   );
 
-  return data.users.watchlistEntries;
+  return {
+    likedMovieIds: new Set(data.users.likes.map(({ movieId }) => movieId)),
+    watchlistStatuses: new Map(
+      data.users.watchlistEntries.map(({ movieId, status }) => [movieId, status]),
+    ),
+  };
 }
 
 export async function fetchWatchlist(
