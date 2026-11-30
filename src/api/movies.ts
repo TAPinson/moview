@@ -314,41 +314,58 @@ export async function removeMovieFromWatchlist(
   return data.removeFromWatchlist;
 }
 
-export async function fetchLikedMovies(authUser: AuthUser): Promise<MovieLike[]> {
+export type MovieListCursor = {
+  timestamp: string;
+  movieId: number;
+};
+
+export type MovieListPage<T> = {
+  items: T[];
+  nextCursor: MovieListCursor | null;
+};
+
+export async function fetchLikedMovies(
+  authUser: AuthUser,
+  before: MovieListCursor | null,
+): Promise<MovieListPage<MovieLike>> {
   const data = await graphQLRequest<{
-    users: { likes: MovieLike[] };
+    users: { likesPage: MovieListPage<MovieLike> };
   }>(
     authUser,
     `
-      query Likes {
+      query LikesPage($before: MovieListCursorInput) {
         users {
-          likes {
-            userId
-            movieId
-            createdAt
-            movie {
-              poster_path
-              adult
-              overview
-              release_date
-              genre_ids
-              id
-              original_title
-              original_language
-              title
-              backdrop_path
-              popularity
-              vote_count
-              video
-              vote_average
+          likesPage(before: $before) {
+            nextCursor { timestamp movieId }
+            items {
+              userId
+              movieId
+              createdAt
+              movie {
+                poster_path
+                adult
+                overview
+                release_date
+                genre_ids
+                id
+                original_title
+                original_language
+                title
+                backdrop_path
+                popularity
+                vote_count
+                video
+                vote_average
+              }
             }
           }
         }
       }
     `,
+    { before },
   );
 
-  return data.users.likes;
+  return data.users.likesPage;
 }
 
 export async function fetchMovieState(authUser: AuthUser) {
@@ -379,46 +396,50 @@ export async function fetchMovieState(authUser: AuthUser) {
 
 export async function fetchWatchlist(
   authUser: AuthUser,
-  status?: WatchlistStatus,
-): Promise<WatchlistItem[]> {
+  status: WatchlistStatus,
+  before: MovieListCursor | null,
+): Promise<MovieListPage<WatchlistItem>> {
   const data = await graphQLRequest<{
-    users: { watchlist: WatchlistItem[] };
+    users: { watchlistPage: MovieListPage<WatchlistItem> };
   }>(
     authUser,
     `
-      query Watchlist($status: WatchlistStatus) {
+      query WatchlistPage($status: WatchlistStatus!, $before: MovieListCursorInput) {
         users {
-          watchlist(status: $status) {
-            userId
-            movieId
-            status
-            addedAt
-            watchedAt
-            notes
-            movie {
-              poster_path
-              adult
-              overview
-              release_date
-              genre_ids
-              id
-              original_title
-              original_language
-              title
-              backdrop_path
-              popularity
-              vote_count
-              video
-              vote_average
+          watchlistPage(status: $status, before: $before) {
+            nextCursor { timestamp movieId }
+            items {
+              userId
+              movieId
+              status
+              addedAt
+              watchedAt
+              notes
+              movie {
+                poster_path
+                adult
+                overview
+                release_date
+                genre_ids
+                id
+                original_title
+                original_language
+                title
+                backdrop_path
+                popularity
+                vote_count
+                video
+                vote_average
+              }
             }
           }
         }
       }
     `,
-    { status },
+    { status, before },
   );
 
-  return data.users.watchlist;
+  return data.users.watchlistPage;
 }
 
 export async function fetchSharedWatchlist(

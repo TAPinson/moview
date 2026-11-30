@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Button from "@mui/material/Button";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { AuthUser } from "../../auth/cognito";
@@ -7,9 +8,11 @@ import {
   markMovieWatched,
   removeMovieFromWatchlist,
   type MovieSearchResult,
+  type MovieListCursor,
   type WatchlistItem,
   type WatchlistStatus,
 } from "../../api/movies";
+import { MovieListPagination } from "../../components/MovieListPagination";
 import { MovieCard } from "../../components/MovieCard";
 import { UnavailableMovieCard } from "../../components/UnavailableMovieCard";
 
@@ -40,6 +43,9 @@ function MovieList({
 }: MovieListProps) {
   const [items, setItems] = useState<WatchlistItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [pageCursors, setPageCursors] = useState<MovieListCursor[]>([]);
+  const [nextCursor, setNextCursor] = useState<MovieListCursor | null>(null);
+  const before = pageCursors[pageCursors.length - 1] ?? null;
   const [retryCount, setRetryCount] = useState(0);
   const [watchlistErrors, setWatchlistErrors] = useState<Record<number, string>>({});
   const [savingWatchlistActions, setSavingWatchlistActions] = useState<
@@ -53,10 +59,11 @@ function MovieList({
     }
 
     let isMounted = true;
-    fetchWatchlist(authUser, status)
-      .then((watchlistItems) => {
+    fetchWatchlist(authUser, status, before)
+      .then((page) => {
         if (isMounted) {
-          setItems(watchlistItems);
+          setItems(page.items);
+          setNextCursor(page.nextCursor);
           setWatchlistErrors({});
         }
       })
@@ -64,6 +71,7 @@ function MovieList({
         if (isMounted) {
           setError(errorMessage(caughtError));
           setItems([]);
+          setNextCursor(null);
         }
       })
       .finally(() => {
@@ -75,7 +83,7 @@ function MovieList({
     return () => {
       isMounted = false;
     };
-  }, [authUser, status, retryCount]);
+  }, [authUser, status, retryCount, before]);
 
   async function handleRemoveFromWatchlist(movie: MovieSearchResult) {
     if (!authUser || movie.id === null) {
@@ -153,6 +161,14 @@ function MovieList({
     setRetryCount((count) => count + 1);
   }
 
+  function changePage(cursors: MovieListCursor[]) {
+    setItems([]);
+    setError(null);
+    setIsLoading(true);
+    setNextCursor(null);
+    setPageCursors(cursors);
+  }
+
   return (
     <main className="page watchlist-page">
       <h1>{title}</h1>
@@ -162,10 +178,18 @@ function MovieList({
           <CircularProgress size={32} />
         </div>
       )}
-      {error && <Alert severity="error" className="movie-search-alert">{error}</Alert>}
+      {error && (
+        <Alert
+          severity="error"
+          className="movie-search-alert"
+          action={<Button color="inherit" onClick={handleRetryDetails}>Retry</Button>}
+        >
+          {error}
+        </Alert>
+      )}
       {!isLoading && !error && items.length === 0 && (
         <Alert severity="info" className="movie-search-alert">
-          {emptyMessage}
+          {pageCursors.length ? "There are no movies on this page." : emptyMessage}
         </Alert>
       )}
 
@@ -196,6 +220,13 @@ function MovieList({
           ),
         )}
       </section>
+      <MovieListPagination
+        page={pageCursors.length + 1}
+        hasNext={nextCursor !== null}
+        disabled={isLoading || Object.keys(savingWatchlistActions).length > 0}
+        onPrevious={() => changePage(pageCursors.slice(0, -1))}
+        onNext={() => nextCursor && changePage([...pageCursors, nextCursor])}
+      />
     </main>
   );
 }

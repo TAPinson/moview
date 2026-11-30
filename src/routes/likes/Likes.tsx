@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Button from "@mui/material/Button";
 import Alert from "@mui/material/Alert";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { AuthUser } from "../../auth/cognito";
@@ -7,7 +8,9 @@ import {
   removeMovieLike,
   type MovieLike,
   type MovieSearchResult,
+  type MovieListCursor,
 } from "../../api/movies";
+import { MovieListPagination } from "../../components/MovieListPagination";
 import { MovieCard } from "../../components/MovieCard";
 import { UnavailableMovieCard } from "../../components/UnavailableMovieCard";
 
@@ -26,6 +29,9 @@ function errorMessage(error: unknown) {
 export function Likes({ authUser }: LikesProps) {
   const [likes, setLikes] = useState<MovieLike[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [pageCursors, setPageCursors] = useState<MovieListCursor[]>([]);
+  const [nextCursor, setNextCursor] = useState<MovieListCursor | null>(null);
+  const before = pageCursors[pageCursors.length - 1] ?? null;
   const [retryCount, setRetryCount] = useState(0);
   const [removeErrors, setRemoveErrors] = useState<Record<number, string>>({});
   const [removingMovieId, setRemovingMovieId] = useState<number | null>(null);
@@ -37,10 +43,11 @@ export function Likes({ authUser }: LikesProps) {
     }
 
     let isMounted = true;
-    fetchLikedMovies(authUser)
-      .then((likedMovies) => {
+    fetchLikedMovies(authUser, before)
+      .then((page) => {
         if (isMounted) {
-          setLikes(likedMovies);
+          setLikes(page.items);
+          setNextCursor(page.nextCursor);
           setRemoveErrors({});
         }
       })
@@ -48,6 +55,7 @@ export function Likes({ authUser }: LikesProps) {
         if (isMounted) {
           setError(errorMessage(caughtError));
           setLikes([]);
+          setNextCursor(null);
         }
       })
       .finally(() => {
@@ -59,7 +67,7 @@ export function Likes({ authUser }: LikesProps) {
     return () => {
       isMounted = false;
     };
-  }, [authUser, retryCount]);
+  }, [authUser, retryCount, before]);
 
   async function handleRemoveLike(movie: MovieSearchResult) {
     if (!authUser || movie.id === null) {
@@ -97,6 +105,14 @@ export function Likes({ authUser }: LikesProps) {
     setRetryCount((count) => count + 1);
   }
 
+  function changePage(cursors: MovieListCursor[]) {
+    setLikes([]);
+    setError(null);
+    setIsLoading(true);
+    setNextCursor(null);
+    setPageCursors(cursors);
+  }
+
   return (
     <main className="page likes-page">
       <h1>Likes</h1>
@@ -106,10 +122,18 @@ export function Likes({ authUser }: LikesProps) {
           <CircularProgress size={32} />
         </div>
       )}
-      {error && <Alert severity="error" className="movie-search-alert">{error}</Alert>}
+      {error && (
+        <Alert
+          severity="error"
+          className="movie-search-alert"
+          action={<Button color="inherit" onClick={handleRetryDetails}>Retry</Button>}
+        >
+          {error}
+        </Alert>
+      )}
       {!isLoading && !error && likes.length === 0 && (
         <Alert severity="info" className="movie-search-alert">
-          You have not liked any movies yet.
+          {pageCursors.length ? "There are no movies on this page." : "You have not liked any movies yet."}
         </Alert>
       )}
 
@@ -135,6 +159,13 @@ export function Likes({ authUser }: LikesProps) {
           ),
         )}
       </section>
+      <MovieListPagination
+        page={pageCursors.length + 1}
+        hasNext={nextCursor !== null}
+        disabled={isLoading || removingMovieId !== null}
+        onPrevious={() => changePage(pageCursors.slice(0, -1))}
+        onNext={() => nextCursor && changePage([...pageCursors, nextCursor])}
+      />
     </main>
   );
 }
