@@ -7,10 +7,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
+import Avatar from "@mui/material/Avatar";
 import TextField from "@mui/material/TextField";
 import type { AuthUser } from "../../auth/cognito";
 import {
@@ -239,31 +236,35 @@ export function Shared({ authUser }: SharedProps) {
           Add a friend before looking for shared movies.
         </Alert>
       ) : (
-        <FormControl className="shared-friend-select">
-          <InputLabel id="shared-friend-label">Friend</InputLabel>
-          <Select
-            labelId="shared-friend-label"
-            label="Friend"
-            value={selectedFriendId}
-            onChange={(event) => {
-              setItems([]);
-              setError(null);
-              setInvitationMovie(null);
-              setInvitationStatus(null);
-              setIsLoadingMovies(true);
-              setSelectedFriendId(Number(event.target.value));
-            }}
-          >
-            {friends.map((friendship) => (
-              <MenuItem
-                key={friendship.user.id}
-                value={friendship.user.id}
+        <div className="shared-friends" role="group" aria-label="Friends">
+          {friends.map(({ user }) => (
+            <button
+              key={user.id}
+              type="button"
+              className="shared-friend"
+              aria-pressed={selectedFriendId === user.id}
+              title={`@${user.username}`}
+              onClick={() => {
+                if (selectedFriendId === user.id) return;
+                setItems([]);
+                setError(null);
+                setInvitationMovie(null);
+                setInvitationStatus(null);
+                setIsLoadingMovies(true);
+                setSelectedFriendId(user.id);
+              }}
+            >
+              <Avatar
+                className="friend-avatar"
+                src={user.profilePhotoUrl ?? undefined}
+                aria-hidden="true"
               >
-                {friendName(friendship)}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+                {user.username.charAt(0).toUpperCase()}
+              </Avatar>
+              <span>@{user.username}</span>
+            </button>
+          ))}
+        </div>
       )}
 
       {error && (
